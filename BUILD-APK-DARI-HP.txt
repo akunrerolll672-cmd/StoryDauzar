@@ -1,0 +1,23 @@
+MEMBANGUN APK DARI HP (TANPA ANDROID STUDIO)
+
+Project ini sudah disertai GitHub Actions workflow untuk membangun APK di cloud.
+Yang diperlukan: browser Android dan akun GitHub gratis.
+
+1. Buka https://github.com/new lalu buat repository baru (misalnya Girl3DAI), pilih Public atau Private.
+2. Ekstrak ZIP project di HP menggunakan aplikasi file manager.
+3. Buka repository GitHub melalui Chrome. Gunakan menu Add file > Upload files.
+4. Unggah SELURUH ISI folder Girl3DAI-Android, termasuk folder tersembunyi .github/workflows/build-apk.yml.
+   Jika file tersembunyi tidak terlihat, aktifkan "show hidden files" di file manager.
+   Pastikan build.gradle, settings.gradle, folder app, dan .github ada di root repository.
+5. Commit perubahan ke branch main.
+6. Buka tab Actions di repository. Pilih "Build Girl 3D AI APK".
+7. Tunggu workflow selesai dengan tanda hijau.
+8. Buka run yang selesai, unduh artifact "Girl3DAI-debug-apk".
+9. Ekstrak artifact ZIP; file app-debug.apk adalah APK debug untuk dipasang.
+10. Android mungkin meminta izin "Install unknown apps" untuk browser/file manager yang dipakai. Izinkan hanya jika kamu mempercayai file hasil build milikmu.
+
+CATATAN:
+- APK debug bukan rilis Play Store.
+- Game memuat Three.js dari CDN, jadi koneksi internet diperlukan.
+- Chat GPT belum aktif di APK ini sampai backend GPT di-deploy dan endpoint aplikasi dikonfigurasi. Mode perintah lokal tetap ada.
+- Jangan simpan OpenAI API key di APK atau repository.

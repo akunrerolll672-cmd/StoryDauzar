@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Girl 3D AI — Character Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#10101a;--panel:#1b1b2a;--pink:#ff6eae;--muted:#aaa9bd}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#29203b,#10101a 55%);font:15px system-ui;color:#f7f4fb}
+header{padding:17px 20px;border-bottom:1px solid #ffffff18;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}header span{color:var(--muted);font-size:12px}
+main{max-width:1100px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(290px,1fr);gap:16px}
+.panel{background:#1b1b2aeF;border:1px solid #ffffff16;border-radius:18px;overflow:hidden;box-shadow:0 15px 45px #0004}
+.stage{height: min(70vh,650px);min-height:420px;position:relative;background:linear-gradient(#29213d,#171827 70%,#252036)}
+#scene{width:100%;height:100%;display:block}.hint{position:absolute;left:14px;top:12px;color:#d7cddd;font-size:12px;background:#11182799;padding:7px 10px;border-radius:20px}
+.side{padding:17px;display:flex;flex-direction:column;gap:13px}.section-title{font-size:13px;color:#d8c9dd;font-weight:700;letter-spacing:.04em}
+.chat{height:205px;overflow:auto;background:#12121e;border-radius:12px;padding:12px;font-size:13px;line-height:1.5}
+.msg{margin:0 0 10px}.msg b{color:var(--pink)}.muted{color:var(--muted)}
+form{display:flex;gap:8px}input{min-width:0;flex:1;background:#11111c;border:1px solid #454054;color:white;padding:12px;border-radius:11px;outline:none}button{border:0;border-radius:11px;background:var(--pink);color:#21101b;font-weight:750;padding:11px 14px;cursor:pointer}button.secondary{background:#373348;color:#eee}button:active{transform:scale(.98)}
+.presets{display:flex;flex-wrap:wrap;gap:7px}.presets button{font-size:12px;padding:8px 10px}
+.status{font-size:12px;color:#bdb8cc;min-height:18px}.range-row{display:grid;grid-template-columns:75px 1fr 34px;gap:8px;align-items:center;font-size:12px;color:#ddd}
+input[type=range]{padding:0;accent-color:var(--pink)}.outfits{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.outfits button{background:#373348;color:white;font-size:12px}.outfits button.active{background:var(--pink);color:#21101b}
+.note{font-size:11px;color:#9693a9;line-height:1.5}
+@media(max-width:760px){main{grid-template-columns:1fr;padding:10px}.stage{height:55vh;min-height:360px}header{padding:14px}}
+</style>
+</head>
+<body>
+<header><h1>✨ Girl 3D AI</h1><span>Character Studio · Prototype</span></header>
+<main>
+<section class="panel stage"><canvas id="scene"></canvas><div class="hint">Drag untuk memutar · Scroll untuk zoom</div></section>
+<section class="panel side">
+ <div><div class="section-title">CHAT COMMAND</div><div class="chat" id="chat">
+  <p class="msg"><b>AI:</b> Hai! Aku siap diatur. Coba: “besarkan pinggang”, “kecilkan lengan”, atau “pakai gaun”.</p>
+ </div>
+ <form id="commandForm"><input id="command" autocomplete="off" placeholder="Tulis perintah karakter…"><button>Kirim</button></form>
+ <div class="status" id="status">Mode lokal aktif · GPT aktif jika API key dipasang.</div></div>
+ <div><div class="section-title">BENTUK TUBUH</div><div id="sliders"></div></div>
+ <div><div class="section-title">PAKAIAN</div><div class="outfits" id="outfits">
+  <button data-outfit="casual" class="active">Casual</button><button data-outfit="dress">Gaun</button><button data-outfit="sport">Sport</button><button data-outfit="formal">Formal</button><button data-outfit="swimwear">Swimwear</button>
+ </div></div>
+ <div class="note">Demo ini memakai avatar 3D prosedural, bukan model manusia realistis. Animasi pil dan ganti pakaian adalah efek visual game. Untuk online publik, deploy server ini ke hosting Node dan simpan API key hanya di environment server.</div>
+</section>
+</main>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js";
+import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
+
+const canvas=document.querySelector("#scene"), scene=new THREE.Scene(); scene.background=new THREE.Color("#211d32");
+const camera=new THREE.PerspectiveCamera(35,1,.1,100);camera.position.set(0,2.8,8);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const controls=new OrbitControls(camera,canvas);controls.target.set(0,1.65,0);controls.enableDamping=true;controls.minDistance=4;controls.maxDistance=11;
+scene.add(new THREE.HemisphereLight(0xffd9ed,0x35304f,2));
+const key=new THREE.DirectionalLight(0xffffff,3);key.position.set(3,6,5);scene.add(key);
+const rim=new THREE.PointLight(0xff6eae,35,12);rim.position.set(-3,3,2);scene.add(rim);
+const mat=(c,rough=.65)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+const skin=mat("#e9b18e"), hair=mat("#34213b"), eye=mat("#292033"), shoe=mat("#29243a");
+const group=new THREE.Group();scene.add(group);
+function ball(parent,name,pos,scale,material){const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),material);m.name=name;m.position.set(...pos);m.scale.set(...scale);parent.add(m);return m}
+function cyl(parent,name,a,b,r1,r2,material){const d=new THREE.Vector3(...b).sub(new THREE.Vector3(...a));const m=new THREE.Mesh(new THREE.CylinderGeometry(r2,r1,d.length(),24),material);m.name=name;m.position.copy(new THREE.Vector3(...a).add(new THREE.Vector3(...b)).multiplyScalar(.5));m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());parent.add(m);return m}
+const body=new THREE.Group();group.add(body);
+ball(body,"head",[0,2.75,0],[.48,.59,.43],skin);
+ball(body,"haircap",[0,3.04,-.08],[.5,.47,.46],hair);
+ball(body,"bangs",[0,3.05,.29],[.42,.2,.18],hair);
+for(const s of [-1,1]){ball(body,"eye",[s*.17,2.81,.39],[.045,.065,.025],eye);ball(body,"ear",[s*.49,2.75,0],[.1,.14,.08],skin)}
+ball(body,"neck",[0,2.1,0],[.16,.25,.16],skin);
+const torso=ball(body,"torso",[0,1.72,0],[.48,.57,.29],skin);
+const chest=ball(body,"chest",[0,1.95,.015],[.51,.29,.31],skin);
+const waist=ball(body,"waist",[0,1.4,0],[.34,.33,.25],skin);
+const hips=ball(body,"hips",[0,1.12,0],[.5,.35,.3],skin);
+const arms=[];for(const s of [-1,1]){arms.push(cyl(body,"arm",[s*.42,1.9,0],[s*.65,1.15,.03],.13,.095,skin));ball(body,"hand",[s*.65,1.1,.03],[.12,.15,.12],skin)}
+const legs=[];for(const s of [-1,1]){legs.push(cyl(body,"leg",[s*.23,.98,0],[s*.25,.12,0],.17,.12,skin));ball(body,"foot",[s*.25,.08,.1],[.16,.09,.27],shoe)}
+const outfit=new THREE.Group();body.add(outfit);
+let outfitMeshes=[];
+function clearOutfit(){for(const m of outfitMeshes){outfit.remove(m);m.geometry.dispose()}outfitMeshes=[]}
+function clothBall(name,pos,scale,color){let m=ball(outfit,name,pos,scale,mat(color,.85));outfitMeshes.push(m);return m}
+function clothCyl(name,a,b,r1,r2,color){let m=cyl(outfit,name,a,b,r1,r2,mat(color,.85));outfitMeshes.push(m);return m}
+let current="casual";
+function setOutfit(type,animate=true){current=type;clearOutfit();const colors={casual:"#6f8de8",dress:"#d94f91",sport:"#5cc4ae",formal:"#51466f",swimwear:"#e6a33d"};let c=colors[type]||colors.casual;
+ if(type==="dress"){clothBall("dress-top",[0,1.75,.01],[.49,.48,.31],c);clothBall("dress-skirt",[0,1.17,.01],[.58,.48,.35],c)}
+ else if(type==="formal"){clothBall("jacket",[0,1.7,.01],[.5,.53,.32],c);clothBall("pants",[0,1.05,.01],[.48,.24,.31],c)}
+ else if(type==="sport"){clothBall("sport-top",[0,1.78,.02],[.49,.28,.31],c);clothBall("shorts",[0,1.18,.01],[.49,.27,.32],c)}
+ else if(type==="swimwear"){clothBall("swim-top",[0,1.93,.02],[.48,.22,.3],c);clothBall("swim-bottom",[0,1.17,.01],[.48,.2,.31],c)}
+ else {clothBall("shirt",[0,1.72,.01],[.5,.48,.31],c);clothBall("skirt",[0,1.22,.01],[.53,.25,.33],"#e5b9d2")}
+ // Sleeves / outfit arms
+ for(const s of [-1,1])clothCyl("sleeve",[s*.43,1.9,0],[s*.64,1.2,.02],.15,.105,c);
+ if(animate){outfit.scale.set(.01,.01,.01);let t=0;const tick=()=>{t+=.12;outfit.scale.setScalar(Math.min(1,t));if(t<1)requestAnimationFrame(tick)};tick()}
+ document.querySelectorAll("[data-outfit]").forEach(b=>b.classList.toggle("active",b.dataset.outfit===type));
+}
+setOutfit("casual",false);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(2.1,64),mat("#40364f"));floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.45,.012,8,80),mat("#a85c99"));ring.rotation.x=Math.PI/2;ring.position.y=.01;scene.add(ring);
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(canvas);resize();
+let pillAnim=0, dressAnim=0;
+function pill(){pillAnim=1;const p=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.2,4,10),mat("#ff77ad"));p.position.set(.75,1.2,.4);scene.add(p);let t=0;const go=()=>{t+=.035;p.position.set(.75-t*.6,1.2+Math.sin(t*8)*.25,.4);p.rotation.z=t*5;p.scale.setScalar(Math.max(.05,1-t));if(t<1.2)requestAnimationFrame(go);else scene.remove(p)};go()}
+function pulse(part,amount){const map={height:group,weight:hips,bust:chest,waist,hips,legs:body,arms:body};const obj=map[part]||body;const original=obj.scale.clone();const sign=amount;obj.scale.set(original.x*(1+sign),original.y*(part==="height"?1+sign:1),original.z*(1+sign));setTimeout(()=>obj.scale.copy(original),850)}
+function addChat(who,msg){const p=document.createElement("p");p.className="msg";const b=document.createElement("b");b.textContent=who+": ";p.append(b,document.createTextNode(msg));const box=document.querySelector("#chat");box.append(p);box.scrollTop=box.scrollHeight}
+const labels={height:"Tinggi",weight:"Volume",bust:"Dada",waist:"Pinggang",hips:"Pinggul",legs:"Kaki",arms:"Lengan"};
+const values={height:1,weight:1,bust:1,waist:1,hips:1,legs:1,arms:1};
+const sliders=document.querySelector("#sliders");
+Object.keys(values).forEach(k=>{const row=document.createElement("div");row.className="range-row";row.innerHTML=`<label>${labels[k]}</label><input type="range" min=".7" max="1.3" step=".01" value="1" data-part="${k}"><span>1.00</span>`;sliders.append(row);row.querySelector("input").addEventListener("input",e=>{values[k]=+e.target.value;row.querySelector("span").textContent=values[k].toFixed(2);applyValues()})});
+function applyValues(){group.scale.y=values.height;torso.scale.set(.48*values.weight,.57,.29);chest.scale.set(.51*values.bust,.29,.31);waist.scale.set(.34*values.waist,.33,.25);hips.scale.set(.5*values.hips,.35,.3);legs.forEach(l=>l.scale.x=values.legs);arms.forEach(a=>a.scale.x=values.arms)}
+function localParse(s){s=s.toLowerCase();const outfitWords={gaun:"dress",dress:"dress",casual:"casual",santai:"casual",formal:"formal",jas:"formal",olahraga:"sport",sport:"sport",renang:"swimwear",swimwear:"swimwear",bikini:"swimwear"};for(const [w,o] of Object.entries(outfitWords))if(s.includes(w))return{type:"clothes",outfit:o};const parts={tinggi:"height",pendek:"height",tinggikan:"height",berat:"weight",besar:"weight",dada:"bust",payudara:"bust",pinggang:"waist",pinggul:"hips",paha:"legs",kaki:"legs",lengan:"arms",tangan:"arms"};for(const [w,p] of Object.entries(parts))if(s.includes(w)){const down=/kecil|kurang|pendek|turun/.test(s);return{type:"body",part:p,change:down?"decrease":"increase",amount:.12}}return{type:"help"}}
+async function runCommand(command){let action;try{const r=await fetch("/api/command",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({command})});if(r.ok){action=(await r.json()).action;document.querySelector("#status").textContent="GPT online · perintah diproses AI";}else throw Error("local")}catch{action=localParse(command);document.querySelector("#status").textContent="Mode lokal · pasang API key untuk mengaktifkan GPT."}
+ if(action.type==="body"){pill();const dir=action.change==="decrease"?-1:1;const v=values[action.part]??1;const nv=Math.max(.7,Math.min(1.3,v+dir*(action.amount||.1)));values[action.part]=nv;const input=document.querySelector(`[data-part="${action.part}"]`);if(input){input.value=nv;input.parentElement.querySelector("span").textContent=nv.toFixed(2)}applyValues();addChat("AI",`${labels[action.part]||action.part} ${dir>0?"diperbesar":"diperkecil"}. Animasi pil dimainkan.`)}
+ else if(action.type==="clothes"){addChat("AI","Karakter sedang mengganti pakaian…");setTimeout(()=>{setOutfit(action.outfit);addChat("AI",`Pakaian ${action.outfit} sudah dipakai.`)},700)}
+ else addChat("AI","Coba perintah bentuk tubuh (contoh: besarkan pinggul) atau pakaian (contoh: pakai gaun).")}
+document.querySelector("#commandForm").addEventListener("submit",e=>{e.preventDefault();const input=document.querySelector("#command"),s=input.value.trim();if(!s)return;addChat("Kamu",s);input.value="";runCommand(s)});
+document.querySelectorAll("[data-outfit]").forEach(b=>b.addEventListener("click",()=>{addChat("Kamu","Ganti pakaian: "+b.textContent);setOutfit(b.dataset.outfit)}));
+function loop(){requestAnimationFrame(loop);controls.update();renderer.render(scene,camera)}loop();
+</script>
+</body></html>
